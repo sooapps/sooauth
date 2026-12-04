@@ -2,7 +2,9 @@ package pages
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"html/template"
 	"io/fs"
 	"log/slog"
@@ -43,12 +45,24 @@ type ViewData struct {
 func NewRenderer() (*Renderer, error) {
 	funcs := template.FuncMap{
 		"providerLabel": providerLabel,
+		"asset":         assetURL,
 	}
 	tmpl, err := template.New("").Funcs(funcs).ParseFS(templatesFS, "templates/*.html")
 	if err != nil {
 		return nil, err
 	}
 	return &Renderer{templates: tmpl}, nil
+}
+
+// assetURL returns the static file URL with a content-hash version, so every
+// deploy that changes a file busts browser and CDN caches automatically.
+func assetURL(name string) string {
+	data, err := staticFS.ReadFile("static/" + name)
+	if err != nil {
+		return "/auth/static/" + name
+	}
+	sum := sha256.Sum256(data)
+	return "/auth/static/" + name + "?v=" + hex.EncodeToString(sum[:])[:12]
 }
 
 func providerLabel(name string) string {

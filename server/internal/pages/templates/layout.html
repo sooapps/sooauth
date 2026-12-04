@@ -35,7 +35,7 @@
   <style>
     :root { --tenant-accent: {{.AccentColor}}; }
   </style>
-  <link rel="stylesheet" href="/auth/static/style.css?v=9" />
+  <link rel="stylesheet" href="{{asset "style.css"}}" />
 </head>
 <body>
   <div class="auth-shell">
@@ -59,8 +59,8 @@
     </footer>{{end}}
   </div>
   {{if .ClientID}}<script>window.__sooauthProject = {{.ClientID}};</script>{{end}}
-  <script src="/auth/static/app.js?v=11"></script>
-  {{if .ClientID}}<script src="/auth/static/project.js?v=1"></script>{{end}}
+  <script src="{{asset "app.js"}}"></script>
+  {{if .ClientID}}<script src="{{asset "project.js"}}"></script>{{end}}
 </body>
 </html>
 {{end}}
