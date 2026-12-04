@@ -63,6 +63,8 @@ type Server struct {
 }
 
 func New(cfg config.Config, db *pgxpool.Pool, signingKey *signing.Key) (*Server, error) {
+	clientIPHeader = cfg.ClientIPHeader
+
 	var rdb *redis.Client
 	if cfg.RedisURL != "" {
 		opt, err := redis.ParseURL(cfg.RedisURL)

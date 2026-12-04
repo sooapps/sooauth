@@ -42,6 +42,7 @@ type Config struct {
 	BillingManualUpgrade bool
 	PublicBeta           bool
 	MFAEncryptionKey     []byte
+	ClientIPHeader       string
 }
 
 func Load() (Config, error) {
@@ -85,6 +86,7 @@ func Load() (Config, error) {
 		BrandAccent:          envOr("BRAND_ACCENT", "#FF3B3B"),
 		BillingManualUpgrade: os.Getenv("BILLING_MANUAL_UPGRADE") == "true",
 		PublicBeta:           envOr("SOOAUTH_PUBLIC_BETA", "true") == "true",
+		ClientIPHeader:       strings.TrimSpace(os.Getenv("CLIENT_IP_HEADER")),
 	}
 	if raw := os.Getenv("MFA_ENCRYPTION_KEY"); raw != "" {
 		key, err := decodeMFAEncryptionKey(raw)

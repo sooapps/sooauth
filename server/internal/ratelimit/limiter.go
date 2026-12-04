@@ -3,6 +3,7 @@ package ratelimit
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -20,7 +21,9 @@ func (l *Limiter) Allow(ctx context.Context, scope, id string, limit int, window
 	if l.rdb == nil {
 		return true, nil
 	}
-	key := fmt.Sprintf("rl:%s:%s", scope, id)
+	// Emails and usernames are case-insensitive, so "User@x.com" and
+	// "user@x.com" must share one counter.
+	key := fmt.Sprintf("rl:%s:%s", scope, strings.ToLower(strings.TrimSpace(id)))
 	count, err := l.rdb.Incr(ctx, key).Result()
 	if err != nil {
 		return false, err
