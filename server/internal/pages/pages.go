@@ -2,7 +2,9 @@ package pages
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"html/template"
 	"io/fs"
 	"log/slog"
@@ -43,12 +45,24 @@ type ViewData struct {
 func NewRenderer() (*Renderer, error) {
 	funcs := template.FuncMap{
 		"providerLabel": providerLabel,
+		"asset":         assetURL,
 	}
 	tmpl, err := template.New("").Funcs(funcs).ParseFS(templatesFS, "templates/*.html")
 	if err != nil {
 		return nil, err
 	}
 	return &Renderer{templates: tmpl}, nil
+}
+
+// assetURL returns the static file URL with a content-hash version, so every
+// deploy that changes a file busts browser and CDN caches automatically.
+func assetURL(name string) string {
+	data, err := staticFS.ReadFile("static/" + name)
+	if err != nil {
+		return "/auth/static/" + name
+	}
+	sum := sha256.Sum256(data)
+	return "/auth/static/" + name + "?v=" + hex.EncodeToString(sum[:])[:12]
 }
 
 func providerLabel(name string) string {
@@ -85,7 +99,12 @@ func StaticHandler() http.Handler {
 	sub, _ := fs.Sub(staticFS, "static")
 	base := http.FileServer(http.FS(sub))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "public, max-age=3600")
+		if r.URL.Query().Get("v") != "" {
+			// Versioned URLs change whenever the file content changes.
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "public, max-age=3600")
+		}
 		base.ServeHTTP(w, r)
 	})
 }
