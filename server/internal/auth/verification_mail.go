@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"strings"
 	"time"
@@ -84,7 +85,7 @@ func (s *Service) sendVerificationMail(ctx context.Context, opts verificationMai
 
 	tx := mail.Transactional{BrandName: opts.BrandName, AppURL: s.cfg.AppURL, Lang: opts.Lang}
 	subject, plainBody, htmlBody := tx.VerificationDeliveryEmail(content, opts.AppScoped)
-	return mailer.SendOutbound(mail.Outbound{
+	return sendLogged(mailer, "verification", mail.Outbound{
 		To:      opts.User.Email,
 		Subject: subject,
 		Plain:   plainBody,
@@ -154,8 +155,24 @@ func (s *Service) SendSignInCode(ctx context.Context, tenantID uuid.UUID, to, br
 	}
 	tx := mail.Transactional{BrandName: brand, AppURL: s.cfg.AppURL, Lang: lang}
 	subject, plainBody, htmlBody := tx.SignInCodeEmail(code, mfa)
-	if err := mailer.SendOutbound(mail.Outbound{To: to, Subject: subject, Plain: plainBody, HTML: htmlBody}); err != nil {
+	if err := sendLogged(mailer, "sign_in_code", mail.Outbound{To: to, Subject: subject, Plain: plainBody, HTML: htmlBody}); err != nil {
 		return fmt.Errorf("%w: %v", ErrEmailDelivery, err)
 	}
+	return nil
+}
+
+// sendLogged sends msg and records the outcome, so delivery problems are
+// visible in server logs. Only the recipient domain is logged.
+func sendLogged(sender mail.Sender, kind string, msg mail.Outbound) error {
+	toDomain := msg.To
+	if i := strings.LastIndex(toDomain, "@"); i >= 0 {
+		toDomain = toDomain[i+1:]
+	}
+	senderType := fmt.Sprintf("%T", sender)
+	if err := sender.SendOutbound(msg); err != nil {
+		slog.Error("email send failed", "kind", kind, "to_domain", toDomain, "sender", senderType, "err", err)
+		return err
+	}
+	slog.Info("email handed to provider", "kind", kind, "to_domain", toDomain, "sender", senderType)
 	return nil
 }

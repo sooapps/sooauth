@@ -674,7 +674,7 @@ func (s *Service) ForgotPasswordWithOpts(ctx context.Context, opts ForgotPasswor
 	tx := mail.Transactional{BrandName: brand, AppURL: s.cfg.AppURL, Lang: opts.Lang}
 	subject, plainBody, htmlBody := tx.PasswordResetDeliveryEmail(d, opts.AppScoped)
 	mailer := s.resolveMailer(ctx, opts.TenantID)
-	_ = mailer.SendOutbound(mail.Outbound{
+	_ = sendLogged(mailer, "password_reset", mail.Outbound{
 		To:      user.Email,
 		Subject: subject,
 		Plain:   plainBody,
