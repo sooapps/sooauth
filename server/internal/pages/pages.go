@@ -99,7 +99,12 @@ func StaticHandler() http.Handler {
 	sub, _ := fs.Sub(staticFS, "static")
 	base := http.FileServer(http.FS(sub))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "public, max-age=3600")
+		if r.URL.Query().Get("v") != "" {
+			// Versioned URLs change whenever the file content changes.
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "public, max-age=3600")
+		}
 		base.ServeHTTP(w, r)
 	})
 }
