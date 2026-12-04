@@ -13,7 +13,7 @@ export const navGroups: Section[][] = [
     { id: "sign-in", labelKey: "nav.signIn", introKey: "intro.signIn", icon: "key", docs: "sign-in-methods" },
     { id: "social", labelKey: "nav.social", introKey: "intro.social", icon: "users", docs: "social-login" },
     { id: "fields", labelKey: "nav.fields", introKey: "intro.fields", icon: "form", docs: "registration-fields" },
-    { id: "security", labelKey: "nav.security", introKey: "intro.security", icon: "shield", docs: "sign-in-methods#password-and-verification" },
+    { id: "security", labelKey: "nav.security", introKey: "intro.security", icon: "shield", docs: "email-verification" },
   ],
   [
     { id: "keys", labelKey: "nav.keys", introKey: "intro.keys", icon: "plug", docs: "integrate-oidc" },
@@ -28,7 +28,7 @@ export const navGroups: Section[][] = [
   ],
   [
     { id: "theme", labelKey: "nav.theme", introKey: "intro.theme", icon: "palette" },
-    { id: "email", labelKey: "nav.email", introKey: "intro.email", icon: "mail", docs: "admin#email" },
+    { id: "email", labelKey: "nav.email", introKey: "intro.email", icon: "mail", docs: "email-verification#sending" },
     { id: "settings", labelKey: "nav.settings", introKey: "intro.settings", icon: "gear" },
   ],
 ];

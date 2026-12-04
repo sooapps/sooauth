@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { DocsNav } from "../../components/docs-nav";
+import { DocsSearch } from "../../components/docs-search";
+import { DocsToc } from "../../components/docs-toc";
 import { buttonClass } from "../../components/ui/button";
 import { Eyebrow } from "../../components/ui/layout";
 import { ThemeToggle } from "../../components/ui/theme-toggle";
@@ -29,9 +31,12 @@ export default function DocsLayout({ children }: { children: ReactNode }) {
           </nav>
         </div>
       </header>
-      <div className="container-swiss grid gap-10 py-14 md:grid-cols-[220px_minmax(0,1fr)]">
+      <div className="container-swiss grid gap-10 py-14 md:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_200px]">
         <aside className="md:sticky md:top-24 md:self-start">
           <Eyebrow className="mb-3">Documentation</Eyebrow>
+          <div className="mb-5">
+            <DocsSearch />
+          </div>
           <DocsNav />
           <p className="mt-8 border-t border-line pt-6">
             <Link
@@ -45,6 +50,9 @@ export default function DocsLayout({ children }: { children: ReactNode }) {
         <main id="main" className="min-w-0">
           {children}
         </main>
+        <aside className="hidden xl:block xl:sticky xl:top-24 xl:self-start xl:max-h-[calc(100dvh-8rem)] xl:overflow-y-auto">
+          <DocsToc />
+        </aside>
       </div>
     </div>
   );

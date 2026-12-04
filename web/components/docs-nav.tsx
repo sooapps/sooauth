@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "../lib/cn";
 
 // Grouped like the dashboard sidebar so each settings page has a matching guide.
-const groups: { title?: string; links: { href: string; label: string; exact?: boolean }[] }[] = [
+export const docsGroups: { title?: string; links: { href: string; label: string; exact?: boolean }[] }[] = [
   {
     links: [
       { href: "/docs", label: "Overview", exact: true },
@@ -16,6 +16,7 @@ const groups: { title?: string; links: { href: string; label: string; exact?: bo
     title: "Authentication",
     links: [
       { href: "/docs/sign-in-methods", label: "Sign-in methods" },
+      { href: "/docs/email-verification", label: "Email verification" },
       { href: "/docs/otp", label: "One-time codes (OTP)" },
       { href: "/docs/two-factor", label: "Two-step verification" },
       { href: "/docs/social-login", label: "Social login" },
@@ -47,7 +48,7 @@ export function DocsNav() {
   const pathname = usePathname();
   return (
     <nav aria-label="Documentation" className="grid gap-5">
-      {groups.map((group, gi) => (
+      {docsGroups.map((group, gi) => (
         <div key={gi} className="grid gap-1">
           {group.title && (
             <p className="px-3 pb-1 font-mono text-[11px] uppercase tracking-wider text-fg-muted">{group.title}</p>

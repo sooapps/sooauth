@@ -172,7 +172,10 @@ Content-Type: application/json
           <span className="font-mono text-[13px]">code</span> or{" "}
           <span className="font-mono text-[13px]">both</span>. Resend with{" "}
           <span className="font-mono text-[13px]">POST /auth/resend-verification</span> and{" "}
-          <span className="font-mono text-[13px]">client_id</span>.
+          <span className="font-mono text-[13px]">client_id</span>. Without{" "}
+          <span className="font-mono text-[13px]">client_id</span> nothing is sent. See{" "}
+          <a href="/docs/email-verification" className="text-fg underline underline-offset-2">Email verification</a>{" "}
+          for errors and troubleshooting.
         </p>
       </section>
 
