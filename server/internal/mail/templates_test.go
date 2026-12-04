@@ -85,3 +85,26 @@ func TestPasswordResetDeliveryEmail(t *testing.T) {
 		t.Fatalf("html missing reset button or link: %q", htmlLink)
 	}
 }
+
+func TestBuildMessage_headersAreRFCCompliant(t *testing.T) {
+	raw := buildMessage("LLM Gateway <info@sooapps.com>", Outbound{
+		To:      "user@example.com",
+		Subject: "LLM Gateway hesabınızı onaylayın",
+		Plain:   "Merhaba, hesabınızı onaylayın.",
+		HTML:    "<p>Merhaba, hesabınızı onaylayın.</p>",
+	})
+	head := raw[:strings.Index(raw, "\r\n\r\n")]
+	for _, want := range []string{"\r\nDate: ", "\r\nMessage-ID: <", "@sooapps.com>", "Subject: =?utf-8?q?"} {
+		if !strings.Contains(head, want) {
+			t.Fatalf("missing %q in headers:\n%s", want, head)
+		}
+	}
+	for i := 0; i < len(head); i++ {
+		if head[i] > 127 {
+			t.Fatalf("non-ASCII byte in headers:\n%s", head)
+		}
+	}
+	if !strings.Contains(raw, "Content-Transfer-Encoding: quoted-printable") {
+		t.Fatal("expected quoted-printable bodies")
+	}
+}

@@ -1,13 +1,20 @@
 package mail
 
 import (
+	"bytes"
+	"crypto/rand"
 	"crypto/tls"
+	"encoding/hex"
 	"fmt"
 	"log/slog"
+	"mime"
+	"mime/quotedprintable"
 	"net"
+	netmail "net/mail"
 	"net/smtp"
 	"net/url"
 	"strings"
+	"time"
 )
 
 type Settings struct {
@@ -95,39 +102,69 @@ func (m *Mailer) fromAddress() string {
 }
 
 func buildMessage(from string, msg Outbound) string {
+	fromHeader, domain := encodeAddressHeader(from)
+	toHeader, _ := encodeAddressHeader(msg.To)
+
+	var b strings.Builder
+	b.WriteString(fmt.Sprintf("From: %s\r\n", fromHeader))
+	b.WriteString(fmt.Sprintf("To: %s\r\n", toHeader))
+	b.WriteString(fmt.Sprintf("Subject: %s\r\n", mime.QEncoding.Encode("utf-8", msg.Subject)))
+	b.WriteString(fmt.Sprintf("Date: %s\r\n", time.Now().Format(time.RFC1123Z)))
+	b.WriteString(fmt.Sprintf("Message-ID: <%s@%s>\r\n", randomHex(16), domain))
+	b.WriteString("MIME-Version: 1.0\r\n")
+
 	if msg.HTML == "" {
-		return strings.Join([]string{
-			fmt.Sprintf("From: %s", from),
-			fmt.Sprintf("To: %s", msg.To),
-			fmt.Sprintf("Subject: %s", msg.Subject),
-			"MIME-Version: 1.0",
-			"Content-Type: text/plain; charset=UTF-8",
-			"Content-Transfer-Encoding: 8bit",
-			"",
-			msg.Plain,
-		}, "\r\n")
+		b.WriteString("Content-Type: text/plain; charset=UTF-8\r\n")
+		b.WriteString("Content-Transfer-Encoding: quoted-printable\r\n\r\n")
+		b.WriteString(quotedPrintable(msg.Plain))
+		return b.String()
 	}
 
-	boundary := "sooauth-" + fmt.Sprintf("%x", len(msg.Subject)+len(msg.Plain))
-	var b strings.Builder
-	b.WriteString(fmt.Sprintf("From: %s\r\n", from))
-	b.WriteString(fmt.Sprintf("To: %s\r\n", msg.To))
-	b.WriteString(fmt.Sprintf("Subject: %s\r\n", msg.Subject))
-	b.WriteString("MIME-Version: 1.0\r\n")
+	boundary := "sooauth-" + randomHex(12)
 	b.WriteString(fmt.Sprintf("Content-Type: multipart/alternative; boundary=%q\r\n", boundary))
 	b.WriteString("\r\n")
 	b.WriteString(fmt.Sprintf("--%s\r\n", boundary))
 	b.WriteString("Content-Type: text/plain; charset=UTF-8\r\n")
-	b.WriteString("Content-Transfer-Encoding: 8bit\r\n\r\n")
-	b.WriteString(msg.Plain)
+	b.WriteString("Content-Transfer-Encoding: quoted-printable\r\n\r\n")
+	b.WriteString(quotedPrintable(msg.Plain))
 	b.WriteString("\r\n")
 	b.WriteString(fmt.Sprintf("--%s\r\n", boundary))
 	b.WriteString("Content-Type: text/html; charset=UTF-8\r\n")
-	b.WriteString("Content-Transfer-Encoding: 8bit\r\n\r\n")
-	b.WriteString(msg.HTML)
+	b.WriteString("Content-Transfer-Encoding: quoted-printable\r\n\r\n")
+	b.WriteString(quotedPrintable(msg.HTML))
 	b.WriteString("\r\n")
 	b.WriteString(fmt.Sprintf("--%s--\r\n", boundary))
 	return b.String()
+}
+
+// encodeAddressHeader renders an address header per RFC 5322/2047 (non-ASCII
+// display names are encoded) and returns the address domain for Message-ID.
+func encodeAddressHeader(raw string) (header, domain string) {
+	domain = "localhost"
+	addr, err := netmail.ParseAddress(strings.TrimSpace(raw))
+	if err != nil {
+		return raw, domain
+	}
+	if i := strings.LastIndex(addr.Address, "@"); i >= 0 && i < len(addr.Address)-1 {
+		domain = addr.Address[i+1:]
+	}
+	return addr.String(), domain
+}
+
+func quotedPrintable(s string) string {
+	var buf bytes.Buffer
+	w := quotedprintable.NewWriter(&buf)
+	_, _ = w.Write([]byte(s))
+	_ = w.Close()
+	return buf.String()
+}
+
+func randomHex(n int) string {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		return fmt.Sprintf("%x", time.Now().UnixNano())
+	}
+	return hex.EncodeToString(b)
 }
 
 func (m *Mailer) configured() bool {
@@ -263,4 +300,3 @@ func sendPlainSMTP(addr string, auth smtp.Auth, from, to string, msg []byte) err
 	}
 	return w.Close()
 }
-
