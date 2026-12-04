@@ -60,15 +60,15 @@ func (t Transactional) VerificationDeliveryEmail(d VerificationDelivery, appScop
 	plain = strings.Join(plainParts, "") + fmt.Sprintf("\n\n— %s\n%s", brand, strings.TrimSuffix(t.AppURL, "/"))
 
 	htmlBody = layoutVerificationEmail(verificationLayout{
-		Brand:   brand,
-		Title:   i18n.T(lang, "mail.verify.title"),
-		Lead:    lead,
-		LinkURL: d.LinkURL,
-		Code:    d.Code,
-		Note:    i18n.T(lang, "mail.verify.expires"),
-		Footer:  footer,
-		AppURL:  strings.TrimSuffix(t.AppURL, "/"),
-		Lang:    lang,
+		Brand:      brand,
+		Title:      i18n.T(lang, "mail.verify.title"),
+		Lead:       lead,
+		LinkURL:    d.LinkURL,
+		Code:       d.Code,
+		Note:       i18n.T(lang, "mail.verify.expires"),
+		Footer:     footer,
+		AppURL:     strings.TrimSuffix(t.AppURL, "/"),
+		Lang:       lang,
 		ButtonText: i18n.T(lang, "mail.verify.button"),
 		CopyLink:   i18n.T(lang, "mail.copy_link"),
 	})
@@ -113,7 +113,6 @@ func layoutVerificationEmail(l verificationLayout) string {
 <title>%s</title>
 </head>
 <body style="margin:0;padding:0;background:#FFF4E6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1C1412;">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">%s</div>
   <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" style="background:#FFF4E6;padding:32px 16px;">
     <tr>
       <td align="center">
@@ -129,7 +128,6 @@ func layoutVerificationEmail(l verificationLayout) string {
           </tr>`,
 		html.EscapeString(lang),
 		html.EscapeString(l.Title),
-		html.EscapeString(l.Lead),
 		html.EscapeString(l.Brand),
 		html.EscapeString(l.Title),
 		html.EscapeString(l.Lead),
@@ -217,14 +215,14 @@ func (t Transactional) PasswordResetDeliveryEmail(d PasswordResetDelivery, appSc
 		)
 
 		htmlBody = layoutVerificationEmail(verificationLayout{
-			Brand:   brand,
-			Title:   i18n.T(lang, "mail.reset.title"),
-			Lead:    lead,
-			Code:    d.Code,
-			Note:    i18n.T(lang, "mail.reset.code_expires"),
-			Footer:  footer,
-			AppURL:  strings.TrimSuffix(t.AppURL, "/"),
-			Lang:    lang,
+			Brand:    brand,
+			Title:    i18n.T(lang, "mail.reset.title"),
+			Lead:     lead,
+			Code:     d.Code,
+			Note:     i18n.T(lang, "mail.reset.code_expires"),
+			Footer:   footer,
+			AppURL:   strings.TrimSuffix(t.AppURL, "/"),
+			Lang:     lang,
 			CopyLink: i18n.T(lang, "mail.copy_link"),
 		})
 	} else {

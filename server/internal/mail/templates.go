@@ -117,7 +117,6 @@ func layoutEmail(l emailLayout) string {
 <title>%s</title>
 </head>
 <body style="margin:0;padding:0;background:#FFF4E6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1C1412;">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">%s</div>
   <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" style="background:#FFF4E6;padding:32px 16px;">
     <tr>
       <td align="center">
@@ -153,7 +152,6 @@ func layoutEmail(l emailLayout) string {
 </body>
 </html>`,
 		html.EscapeString(l.Title),
-		html.EscapeString(l.Lead),
 		html.EscapeString(l.Brand),
 		html.EscapeString(l.Title),
 		html.EscapeString(l.Lead),
