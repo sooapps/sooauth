@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"strings"
 	"time"
@@ -205,6 +206,7 @@ func (s *Service) ResendVerification(ctx context.Context, email, ip, lang string
 		return err
 	}
 	if user == nil || user.EmailVerifiedAt != nil {
+		slog.Info("verification resend skipped", "scope", "platform", "user_found", user != nil)
 		return nil
 	}
 

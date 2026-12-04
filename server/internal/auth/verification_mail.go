@@ -116,6 +116,7 @@ func (s *Service) ResendAppVerification(ctx context.Context, opts AppVerificatio
 		return err
 	}
 	if user == nil || user.EmailVerifiedAt != nil {
+		slog.Info("verification resend skipped", "scope", "project", "tenant_id", tenantID, "user_found", user != nil)
 		return nil
 	}
 	opts.User = user
