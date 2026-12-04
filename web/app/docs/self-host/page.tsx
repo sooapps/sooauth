@@ -65,6 +65,14 @@ docker compose -f docker-compose.coolify.yml up -d`}</pre>
             terminates TLS. Set <span className="font-mono text-[13px]">APP_URL</span> to
             your public HTTPS origin.
           </p>
+          <p className="mt-3">
+            Rate limits use the client&apos;s IP. sooauth trusts <span className="font-mono text-[13px]">X-Forwarded-For</span> only
+            from a proxy on a private network, and <span className="font-mono text-[13px]">CF-Connecting-IP</span> only when the
+            request came from a Cloudflare edge, so clients cannot fake their address. If another proxy in front sets the real
+            client IP in its own header, name it with <span className="font-mono text-[13px]">CLIENT_IP_HEADER</span> (for
+            example <span className="font-mono text-[13px]">X-Real-IP</span>). Only do this when every request goes through that
+            proxy, or clients could set the header themselves.
+          </p>
         </Step>
 
         <Step n={4} title="Verify">
