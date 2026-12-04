@@ -65,7 +65,15 @@ function showResendVerification(form, email) {
   btn.addEventListener("click", async () => {
     btn.disabled = true;
     try {
-      await postJSON("/auth/resend-verification", { email });
+      // Project users live in their project's tenant: without client_id the
+      // server looks only for dashboard accounts and silently sends nothing.
+      const body = { email };
+      if (form.dataset.clientId) {
+        body.client_id = form.dataset.clientId;
+        const returnTo = new URLSearchParams(location.search).get("return_to");
+        if (returnTo) body.return_to = returnTo;
+      }
+      await postJSON("/auth/resend-verification", body);
       showMessage(form, t("js.verification_sent", "Verification email sent. Check inbox and spam."));
     } catch (err) {
       showError(form, errorText(err));
