@@ -33,6 +33,8 @@ var (
 	ErrInvalidToken       = errors.New("invalid token")
 	ErrEmailDelivery      = errors.New("email delivery failed")
 	ErrUserDisabled       = errors.New("user disabled")
+	// ErrSignInDisabled is returned when the user's project has sign-ins off.
+	ErrSignInDisabled = errors.New("sign in disabled for this project")
 )
 
 type MFARequiredError struct {
@@ -83,6 +85,20 @@ type Service struct {
 	mfa           *mfa.Service
 	hooks         *webhooks.Dispatcher
 	emailSettings *store.TenantEmailSettingsStore
+	signInGate    func(ctx context.Context, tenantID uuid.UUID) error
+}
+
+// SetSignInGate installs a check that runs before any token is issued or
+// refreshed for a project end user. It returns ErrSignInDisabled to refuse.
+func (s *Service) SetSignInGate(gate func(ctx context.Context, tenantID uuid.UUID) error) {
+	s.signInGate = gate
+}
+
+func (s *Service) checkSignInGate(ctx context.Context, user *store.User) error {
+	if s.signInGate == nil || user == nil || user.TenantID == nil {
+		return nil
+	}
+	return s.signInGate(ctx, *user.TenantID)
 }
 
 func NewService(
@@ -421,6 +437,11 @@ func (s *Service) issueAccessRefresh(ctx context.Context, user *store.User, ip s
 }
 
 func (s *Service) issueAccessRefreshWithTTL(ctx context.Context, user *store.User, ip string, refreshTTL time.Duration) (*TokenBundle, error) {
+	// Every sign-in path (password, code, social, passkey, OIDC, verify
+	// link) ends here, so the project's sign-in switch is enforced once.
+	if err := s.checkSignInGate(ctx, user); err != nil {
+		return nil, err
+	}
 	access, expires, err := s.jwt.AccessToken(user.ID, user.Email)
 	if err != nil {
 		return nil, err
@@ -475,6 +496,9 @@ func (s *Service) Refresh(ctx context.Context, plainRefresh, ip string) (*TokenB
 	if user.DisabledAt != nil {
 		_ = s.refresh.RevokeFamily(ctx, rt.FamilyID)
 		return nil, ErrUserDisabled
+	}
+	if err := s.checkSignInGate(ctx, user); err != nil {
+		return nil, err
 	}
 
 	newPlain, newHash, err := token.Generate()

@@ -10,6 +10,11 @@ export const metadata: Metadata = {
 
 const cards = [
   {
+    href: "/docs/whats-new",
+    title: "What's new",
+    body: "Close sign-ups, add users yourself, pause sign-ins, and passkeys for your users.",
+  },
+  {
     href: "/docs/getting-started",
     title: "Getting started",
     body: "Sign up, follow the setup wizard, run a live test, connect your app.",
@@ -23,6 +28,16 @@ const cards = [
     href: "/docs/otp",
     title: "One-time codes (OTP)",
     body: "Passwordless sign-in by email or SMS — delivery, limits, API and new-user flow.",
+  },
+  {
+    href: "/docs/passkeys",
+    title: "Passkeys",
+    body: "Face ID, Touch ID or a security key instead of a password — setup and API.",
+  },
+  {
+    href: "/docs/access-control",
+    title: "Sign-up and sign-in access",
+    body: "Close self-service sign-up, add users from the dashboard, pause all sign-ins.",
   },
   {
     href: "/docs/two-factor",

@@ -159,6 +159,9 @@ func (s *Server) handleAppMFAVerify(w http.ResponseWriter, r *http.Request, body
 		rememberMe = *body.RememberMe
 	}
 	bundle, err := s.auth.CompleteSignIn(ctx, user, clientIP(r), r.UserAgent(), "mfa_signin", rememberMe)
+	if writeAccessControlError(w, err) {
+		return
+	}
 	if errors.Is(err, auth.ErrUserDisabled) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "user_disabled"})
 		return

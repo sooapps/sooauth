@@ -28,6 +28,16 @@ type AuthConfig struct {
 	// PhoneOTPViaWebhook delivers phone codes inside the otp.sent webhook so the
 	// project can send the SMS with its own provider.
 	PhoneOTPViaWebhook bool `json:"phone_otp_via_webhook"`
+	// SignUpDisabled closes self-service registration: the sign-up form is
+	// hidden and every API path that would create an end user refuses.
+	// Accounts can still be created from the dashboard.
+	SignUpDisabled bool `json:"sign_up_disabled"`
+	// SignInDisabled stops every sign-in and token refresh for the project's
+	// end users. Access tokens already issued expire on their own.
+	SignInDisabled bool `json:"sign_in_disabled"`
+	// PasskeysEnabled lets end users add passkeys and sign in with them on
+	// the hosted pages (bound to the sooauth auth domain).
+	PasskeysEnabled bool `json:"passkeys_enabled"`
 }
 
 const (

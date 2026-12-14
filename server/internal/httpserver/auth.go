@@ -75,6 +75,9 @@ func (s *Server) handleSignUp(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate_limited"})
 		return
 	}
+	if writeAccessControlError(w, err) {
+		return
+	}
 	if errors.Is(err, auth.ErrEmailDelivery) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{
 			"error":   "email_delivery_failed",
@@ -254,6 +257,9 @@ func (s *Server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == auth.ErrRateLimited {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate_limited"})
+		return
+	}
+	if writeAccessControlError(w, err) {
 		return
 	}
 	if errors.Is(err, errPasswordLoginDisabled) {

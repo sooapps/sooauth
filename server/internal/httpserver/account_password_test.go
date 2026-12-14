@@ -23,6 +23,7 @@ import (
 	"github.com/sooapps/sooauth/server/internal/mfa"
 	"github.com/sooapps/sooauth/server/internal/migrate"
 	"github.com/sooapps/sooauth/server/internal/oidc"
+	"github.com/sooapps/sooauth/server/internal/passkeys"
 	"github.com/sooapps/sooauth/server/internal/ratelimit"
 	"github.com/sooapps/sooauth/server/internal/store"
 	"github.com/sooapps/sooauth/server/internal/webhooks"
@@ -149,6 +150,15 @@ func setupTestServer(t *testing.T) (*Server, *pgxpool.Pool, *appjwt.Issuer) {
 		),
 	}
 	s.oidc.SetExtraRedirectURIs(s.testRedirectURIs())
+	authSvc.SetSignInGate(s.projectSignInGate)
+	pkCfg := cfg
+	pkCfg.WebAuthnRPID, pkCfg.WebAuthnOrigin, pkCfg.BrandName = "localhost", "http://localhost:8080", "sooauth"
+	credentials := store.NewWebAuthnCredentials(db)
+	passkeySvc, err := passkeys.NewService(pkCfg, credentials, users, authSvc, audit, ephem)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.passkeys, s.credentials = passkeySvc, credentials
 
 	return s, db, jwtIssuer
 }

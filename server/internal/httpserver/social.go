@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/sooapps/sooauth/server/internal/accounts"
+	"github.com/sooapps/sooauth/server/internal/auth"
 	"github.com/sooapps/sooauth/server/internal/social"
 	"github.com/sooapps/sooauth/server/internal/store"
 )
@@ -95,7 +96,14 @@ func (s *Server) handleSocialCallback(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/auth/account?error=identity_link_failed", http.StatusFound)
 			return
 		}
-		http.Redirect(w, r, "/auth/sign-in?error=social_failed", http.StatusFound)
+		code := "social_failed"
+		switch {
+		case errors.Is(err, store.ErrRegistrationClosed):
+			code = "sign_up_disabled"
+		case errors.Is(err, auth.ErrSignInDisabled):
+			code = "sign_in_disabled"
+		}
+		http.Redirect(w, r, "/auth/sign-in?error="+code, http.StatusFound)
 		return
 	}
 	if saved.LinkUserID != nil {

@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -45,6 +46,18 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		next := *r.URL
 		next.RawQuery = q.Encode()
 		returnTo = &next
+	}
+	if tenantID := s.tenantFromClientID(r.Context(), in.ClientID); tenantID != nil {
+		if gateErr := s.projectSignInGate(r.Context(), *tenantID); gateErr != nil {
+			if s.oidc.ErrorRedirectAllowed(r.Context(), in.ClientID, in.RedirectURI) {
+				if redirect, rerr := oidc.AuthorizeErrorRedirect(in.RedirectURI, "access_denied", in.State, "sign_in_disabled"); rerr == nil {
+					http.Redirect(w, r, redirect, http.StatusFound)
+					return
+				}
+			}
+			writeAccessControlError(w, gateErr)
+			return
+		}
 	}
 	result, err := s.oidc.Authorize(r.Context(), in, user)
 	if err == oidc.ErrLoginRequired {
@@ -125,6 +138,10 @@ func (s *Server) handleRefreshTokenGrant(w http.ResponseWriter, r *http.Request)
 	}
 
 	result, err := s.oidc.Refresh(r.Context(), refreshToken, clientIP(r))
+	if errors.Is(err, auth.ErrSignInDisabled) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant", "error_description": "sign_in_disabled"})
+		return
+	}
 	if err == auth.ErrRateLimited {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate_limited"})
 		return
@@ -158,6 +175,10 @@ func (s *Server) handleAuthorizationCodeGrant(w http.ResponseWriter, r *http.Req
 	}
 
 	result, err := s.oidc.ExchangeCode(r.Context(), in, clientIP(r))
+	if errors.Is(err, auth.ErrSignInDisabled) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant", "error_description": "sign_in_disabled"})
+		return
+	}
 	if err == auth.ErrRateLimited {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate_limited"})
 		return

@@ -406,8 +406,81 @@ if (reset) {
   });
 }
 
+/* ------------------------------------------------------------------
+ * Passkeys (WebAuthn). Options arrive with base64url strings; the browser
+ * wants ArrayBuffers, and the server wants base64url back.
+ * ------------------------------------------------------------------ */
+const b64u = {
+  toBuf(s) {
+    const pad = "=".repeat((4 - (s.length % 4)) % 4);
+    const bin = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(bin, (c) => c.charCodeAt(0)).buffer;
+  },
+  fromBuf(buf) {
+    let bin = "";
+    new Uint8Array(buf).forEach((b) => (bin += String.fromCharCode(b)));
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  },
+};
+
+const sooauthPasskey = {
+  supported() {
+    return !!(window.PublicKeyCredential && navigator.credentials);
+  },
+
+  // Signs in with a passkey. clientId empty = dashboard account.
+  async signIn(email, clientId, hosted) {
+    const begin = await postJSON("/auth/passkey/sign-in/begin", { email, client_id: clientId || "" });
+    const pk = begin.publicKey;
+    pk.challenge = b64u.toBuf(pk.challenge);
+    (pk.allowCredentials || []).forEach((c) => (c.id = b64u.toBuf(c.id)));
+    const cred = await navigator.credentials.get({ publicKey: pk });
+    const r = cred.response;
+    return postJSON("/auth/passkey/sign-in/finish", {
+      state: begin.state,
+      client_id: clientId || "",
+      hosted: !!hosted,
+      response: {
+        id: cred.id,
+        rawId: b64u.fromBuf(cred.rawId),
+        type: cred.type,
+        response: {
+          authenticatorData: b64u.fromBuf(r.authenticatorData),
+          clientDataJSON: b64u.fromBuf(r.clientDataJSON),
+          signature: b64u.fromBuf(r.signature),
+          userHandle: r.userHandle ? b64u.fromBuf(r.userHandle) : "",
+        },
+      },
+    });
+  },
+
+  // Adds a passkey to the signed-in account.
+  async register(clientId) {
+    const q = clientId ? "?client_id=" + encodeURIComponent(clientId) : "";
+    const begin = await postJSON("/auth/passkey/register/begin" + q, {});
+    const pk = begin.publicKey;
+    pk.challenge = b64u.toBuf(pk.challenge);
+    pk.user.id = b64u.toBuf(pk.user.id);
+    (pk.excludeCredentials || []).forEach((c) => (c.id = b64u.toBuf(c.id)));
+    const cred = await navigator.credentials.create({ publicKey: pk });
+    const r = cred.response;
+    return postJSON("/auth/passkey/register/finish" + q, {
+      id: cred.id,
+      rawId: b64u.fromBuf(cred.rawId),
+      type: cred.type,
+      response: {
+        attestationObject: b64u.fromBuf(r.attestationObject),
+        clientDataJSON: b64u.fromBuf(r.clientDataJSON),
+        transports: r.getTransports ? r.getTransports() : [],
+      },
+    });
+  },
+};
+window.sooauthPasskey = sooauthPasskey;
+
 const passkeyBtn = document.getElementById("passkey-sign-in");
-if (passkeyBtn) {
+// Project pages (client_id) wire this button in project.js.
+if (passkeyBtn && !window.__sooauthProject) {
   passkeyBtn.addEventListener("click", async () => {
     const form = document.getElementById("sign-in-form");
     const emailInput = form?.querySelector('input[name="email"]');
@@ -418,15 +491,7 @@ if (passkeyBtn) {
       return;
     }
     try {
-      const begin = await postJSON("/auth/passkey/sign-in/begin", { email });
-      const cred = await navigator.credentials.get({ publicKey: begin.publicKey });
-      const finish = await fetch("/auth/passkey/sign-in/finish", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ state: begin.state, credential: cred }),
-      });
-      if (!finish.ok) throw new Error("passkey_failed");
+      await sooauthPasskey.signIn(email, "", false);
       afterLoginRedirect();
     } catch (err) {
       showError(form, errorText(err));

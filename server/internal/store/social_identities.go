@@ -162,7 +162,13 @@ func (s *SocialIdentities) validateScope(ctx context.Context, tenantID *uuid.UUI
 	return nil
 }
 
-func (s *Users) FindOrCreateSocialUser(ctx context.Context, tenantID *uuid.UUID, email, provider, sub string) (*User, bool, error) {
+// ErrRegistrationClosed is returned when a new end user would be created in a
+// project whose self-service sign-up is off.
+var ErrRegistrationClosed = errors.New("registration is closed for this project")
+
+// FindOrCreateSocialUser signs in an existing user by provider identity or
+// email, and creates one only when allowCreate is true.
+func (s *Users) FindOrCreateSocialUser(ctx context.Context, tenantID *uuid.UUID, email, provider, sub string, allowCreate bool) (*User, bool, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	social := NewSocialIdentities(s.db)
 
@@ -195,6 +201,9 @@ func (s *Users) FindOrCreateSocialUser(ctx context.Context, tenantID *uuid.UUID,
 			}
 			return user, false, nil
 		}
+	}
+	if !allowCreate {
+		return nil, false, ErrRegistrationClosed
 	}
 
 	tx, err := s.db.Begin(ctx)

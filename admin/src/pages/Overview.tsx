@@ -1,6 +1,7 @@
 import { request, type Data } from "../api";
 import { useApp, useI18n } from "../context";
 import { Button, Card, Empty, Loading, Metric, Table, useLoad } from "../ui";
+import { WhatsNewCard } from "../whatsNew";
 
 export default function Overview() {
   const { tr } = useI18n();
@@ -19,6 +20,7 @@ export default function Overview() {
           <div className="progress"><span style={{ width: `${(onboarding.done_count / onboarding.total) * 100}%` }} /></div>
         </Card>
       )}
+      <WhatsNewCard />
       <div className="metrics">
         <Metric value={(data.users.users || []).length} label={tr("overview.users")} />
         <Metric value={(data.sessions.sessions || []).length} label={tr("overview.sessions")} />

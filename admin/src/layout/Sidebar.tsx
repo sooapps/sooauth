@@ -6,6 +6,7 @@ import { accountSections, navGroups } from "../nav";
 import { accountPath, homePath, navigate, projectPath, type Route } from "../router";
 import { Button, Field, Modal } from "../ui";
 import { ProfileMenu, type AppTheme } from "./ProfileMenu";
+import { useWhatsNewSeen, whatsNewSections } from "../whatsNew";
 
 export function NewProjectModal({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
   const { tr } = useI18n();
@@ -75,6 +76,7 @@ export function Sidebar({ me, route, onboarding, theme, onThemeChange, open, col
   onOpenSearch: () => void;
 }) {
   const { tr } = useI18n();
+  const [whatsNewSeen] = useWhatsNewSeen();
   const { go } = useApp();
   const [creating, setCreating] = useState(false);
   const projects: Data[] = me?.projects || [];
@@ -138,7 +140,7 @@ export function Sidebar({ me, route, onboarding, theme, onThemeChange, open, col
                     icon={item.icon}
                     label={tr(item.labelKey)}
                     active={section === item.id}
-                    badge={item.id === "start" && onboarding && !onboarding.complete ? `${onboarding.done_count}/${onboarding.total}` : undefined}
+                    badge={item.id === "start" && onboarding && !onboarding.complete ? `${onboarding.done_count}/${onboarding.total}` : !whatsNewSeen && whatsNewSections.has(item.id) ? tr("whatsNew.badge") : undefined}
                     onClick={() => { go(item.id); onNavigate(); }}
                   />
                 ))}

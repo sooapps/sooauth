@@ -146,6 +146,7 @@ function ownFlow(o: PromptOptions) {
     lines.push(`Social buttons link to ${i}/auth/social/{provider}/start?tenant_id=TENANT_ID&client_id=${client}&return_to=${encodeURIComponent(back)} (tenant_id comes from the config). On return, exchange ?widget_code= with POST ${i}/v1/widget/exchange { code, client_id }.`);
   }
   if (o.extraFields) lines.push(`Render registration_schema on the sign-up form and send the values as metadata. They come back as custom_claims from ${i}/oauth/userinfo.`);
+  lines.push(`If auth_config.sign_up_disabled is true, hide every sign-up link and form. If auth_config.sign_in_disabled is true, show "Sign-in is turned off" instead of the forms. Any endpoint may return 403 { error: "sign_up_disabled" | "sign_in_disabled", message }: show the message.`);
   lines.push(`Every endpoint above allows cross-origin requests from the browser.`);
   return lines;
 }

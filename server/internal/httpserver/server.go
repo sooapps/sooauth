@@ -193,6 +193,7 @@ func New(cfg config.Config, db *pgxpool.Pool, signingKey *signing.Key) (*Server,
 	}
 
 	s.oidc.SetExtraRedirectURIs(s.testRedirectURIs())
+	authSvc.SetSignInGate(s.projectSignInGate)
 	return s, nil
 }
 
@@ -300,6 +301,9 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("POST /auth/passkey/register/finish", s.handlePasskeyRegisterFinish)
 	mux.HandleFunc("POST /auth/passkey/sign-in/begin", s.handlePasskeySignInBegin)
 	mux.HandleFunc("POST /auth/passkey/sign-in/finish", s.handlePasskeySignInFinish)
+	mux.HandleFunc("OPTIONS /auth/passkey/sign-in/begin", s.handlePublicCORS)
+	mux.HandleFunc("OPTIONS /auth/passkey/sign-in/finish", s.handlePublicCORS)
+	mux.HandleFunc("GET /auth/passkey/status", s.handlePasskeyStatus)
 
 	mux.HandleFunc("POST /oauth/token", s.handleOAuthToken)
 	mux.HandleFunc("OPTIONS /oauth/token", s.handlePublicCORS)
@@ -324,6 +328,7 @@ func (s *Server) Router() http.Handler {
 	mux.HandleFunc("GET /dashboard/api/integration", s.handleDashboardIntegration)
 	mux.HandleFunc("PUT /dashboard/api/integration", s.handleDashboardIntegration)
 	mux.HandleFunc("GET /dashboard/api/users", s.handleDashboardUsers)
+	mux.HandleFunc("POST /dashboard/api/users", s.handleDashboardCreateUser)
 	mux.HandleFunc("DELETE /dashboard/api/users/{id}", s.handleDashboardDeleteUser)
 	mux.HandleFunc("POST /dashboard/api/users/{id}/disable", s.handleDashboardDisableUser)
 	mux.HandleFunc("POST /dashboard/api/users/{id}/enable", s.handleDashboardEnableUser)

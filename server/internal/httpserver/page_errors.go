@@ -24,6 +24,10 @@ func friendlyPageError(lang, code string) string {
 		return i18n.T(lang, "error.rate_limited")
 	case "invalid_token":
 		return i18n.T(lang, "error.invalid_token")
+	case "sign_up_disabled":
+		return i18n.T(lang, "error.sign_up_disabled")
+	case "sign_in_disabled":
+		return i18n.T(lang, "error.sign_in_disabled")
 	default:
 		if code != "" {
 			return i18n.T(lang, "error.generic")

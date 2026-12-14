@@ -145,7 +145,15 @@ func (s *Service) Complete(ctx context.Context, provider, state, code, ip, userA
 		return nil, saved, nil
 	}
 
-	user, created, err := s.users.FindOrCreateSocialUser(ctx, saved.TenantID, email, provider, sub)
+	allowCreate := true
+	if saved.TenantID != nil {
+		tenant, terr := s.tenants.FindByID(ctx, *saved.TenantID)
+		if terr != nil || tenant == nil {
+			return nil, oauthState{}, ErrProviderDisabled
+		}
+		allowCreate = !tenant.AuthConfig.SignUpDisabled && !tenant.AuthConfig.SignInDisabled
+	}
+	user, created, err := s.users.FindOrCreateSocialUser(ctx, saved.TenantID, email, provider, sub, allowCreate)
 	if err != nil || user == nil {
 		return nil, oauthState{}, err
 	}
