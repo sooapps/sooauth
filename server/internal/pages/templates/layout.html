@@ -59,6 +59,7 @@
     </footer>{{end}}
   </div>
   {{if .ClientID}}<script>window.__sooauthProject = {{.ClientID}};</script>{{end}}
+  <script>window.__sooauthReturnTo = {{.ReturnTo}};</script>
   <script src="{{asset "app.js"}}"></script>
   {{if .ClientID}}<script src="{{asset "project.js"}}"></script>{{end}}
 </body>

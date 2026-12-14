@@ -56,7 +56,7 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		if in.RedirectURI != "" {
+		if s.oidc.ErrorRedirectAllowed(r.Context(), in.ClientID, in.RedirectURI) {
 			if redirect, rerr := oidc.AuthorizeErrorRedirect(
 				in.RedirectURI,
 				oidc.OAuthErrorCode(err),

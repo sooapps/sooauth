@@ -417,7 +417,10 @@ func (s *Server) requirePlatformUser(w http.ResponseWriter, r *http.Request) (*s
 	}
 	platform, err := s.users.IsPlatformOwner(r.Context(), user.ID)
 	if err != nil || !platform {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "platform_access_denied"})
+		writeJSON(w, http.StatusForbidden, map[string]string{
+			"error":   "platform_access_denied",
+			"message": "This account is for app sign-in only. Create a separate account at sooauth.com to manage projects.",
+		})
 		return nil, false
 	}
 	return user, true

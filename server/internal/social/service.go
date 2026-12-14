@@ -403,9 +403,7 @@ func resolveReturnTo(returnTo, appURL string, redirectURIs []string, tenantID *u
 		if len(redirectURIs) > 0 {
 			return redirectURIs[0], true
 		}
-		if returnTo != "" {
-			return returnTo, true
-		}
+		// An unvalidated return_to is never used: it would be an open redirect.
 		return strings.TrimRight(appURL, "/") + "/auth/sign-in?message=App+sign-in+complete", true
 	}
 
