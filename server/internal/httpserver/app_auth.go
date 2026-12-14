@@ -39,6 +39,13 @@ func (s *Server) signUpAppUser(ctx context.Context, in AppSignUpInput) error {
 	if err != nil || tenant == nil {
 		return store.ErrInvalidClient
 	}
+	// With sign-ins paused, a new account couldn't be used, so don't create one.
+	if tenant.AuthConfig.SignInDisabled {
+		return auth.ErrSignInDisabled
+	}
+	if tenant.AuthConfig.SignUpDisabled {
+		return errSignUpDisabled
+	}
 
 	// Validate allowed identifiers
 	allowed := make(map[string]bool)
@@ -209,6 +216,9 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		bundle, err := s.auth.SignInVerifiedUser(r.Context(), user, clientIP(r), r.UserAgent())
+		if writeAccessControlError(w, err) {
+			return
+		}
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "signin_failed"})
 			return
@@ -246,6 +256,9 @@ func (s *Server) signInAppUser(r *http.Request, clientID, identifier, password, 
 	tenant, err := s.tenants.FindByID(ctx, tenantID)
 	if err != nil || tenant == nil {
 		return nil, store.ErrInvalidClient
+	}
+	if tenant.AuthConfig.SignInDisabled {
+		return nil, auth.ErrSignInDisabled
 	}
 	if !tenant.AuthConfig.AllowsPassword() {
 		return nil, errPasswordLoginDisabled

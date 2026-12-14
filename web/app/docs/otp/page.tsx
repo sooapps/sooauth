@@ -74,6 +74,7 @@ Content-Type: application/json
       <P>
         The first successful code for an unknown email or phone creates the account (marked verified). If the project has required <DocLink href="/docs/registration-fields">sign-up fields</DocLink>, verify returns <C>422</C> with the missing field keys. The code stays valid: show the fields and call verify again with <C>metadata</C>.
       </P>
+      <Note>If <DocLink href="/docs/access-control">sign-ups are closed</DocLink>, a code never creates an account: no code is sent to an unknown email, and verify returns <C>403 sign_up_disabled</C>.</Note>
       <Code>{`422 { "error": "registration_required", "fields": ["company"] }
 
 POST /auth/otp/verify

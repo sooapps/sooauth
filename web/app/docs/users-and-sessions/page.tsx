@@ -17,6 +17,11 @@ export default function UsersAndSessionsPage() {
       </P>
       <Note>To test your app, use the <DocLink href="/docs/getting-started#test">live test</DocLink> in the dashboard. It always shows the project&apos;s sign-in page, even if you are signed in to the dashboard.</Note>
 
+      <H2 id="add-users">Add a user yourself</H2>
+      <P>
+        Click <DashboardPath>Add user</DashboardPath> and enter an email. The person signs in with a 6-digit email code, or with a generated password that is shown to you once. This is how you give access when self-service sign-up is closed. See <DocLink href="/docs/access-control#add-users">Sign-up and sign-in access</DocLink>.
+      </P>
+
       <H2 id="disable-delete">Disable or delete</H2>
       <Table
         head={["Action", "Effect", "Undo"]}

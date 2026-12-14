@@ -10,6 +10,7 @@ export const docsGroups: { title?: string; links: { href: string; label: string;
     links: [
       { href: "/docs", label: "Overview", exact: true },
       { href: "/docs/getting-started", label: "Getting started" },
+      { href: "/docs/whats-new", label: "What's new" },
     ],
   },
   {
@@ -18,10 +19,12 @@ export const docsGroups: { title?: string; links: { href: string; label: string;
       { href: "/docs/sign-in-methods", label: "Sign-in methods" },
       { href: "/docs/email-verification", label: "Email verification" },
       { href: "/docs/otp", label: "One-time codes (OTP)" },
+      { href: "/docs/passkeys", label: "Passkeys" },
       { href: "/docs/two-factor", label: "Two-step verification" },
       { href: "/docs/social-login", label: "Social login" },
       { href: "/docs/google-oauth", label: "Google OAuth app" },
       { href: "/docs/registration-fields", label: "Sign-up fields" },
+      { href: "/docs/access-control", label: "Sign-up and sign-in access" },
     ],
   },
   {

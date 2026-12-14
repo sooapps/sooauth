@@ -48,6 +48,9 @@ export type AuthConfig = {
   mfa_policy: MFAPolicy;
   mfa_methods: string[];
   phone_otp_via_webhook: boolean;
+  sign_up_disabled: boolean;
+  sign_in_disabled: boolean;
+  passkeys_enabled: boolean;
 };
 
 export type SelectOption = { label: string; value: string };

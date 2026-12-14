@@ -213,6 +213,10 @@ func (s *Server) handleSendOTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "client_not_found"})
 		return
 	}
+	if tenant.AuthConfig.SignInDisabled {
+		writeAccessControlError(w, auth.ErrSignInDisabled)
+		return
+	}
 	if !tenant.AuthConfig.AllowsOTP() {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": errOTPDisabled.Error(), "message": "Sign-in codes are not enabled for this project."})
 		return
@@ -242,6 +246,14 @@ func (s *Server) handleSendOTP(w http.ResponseWriter, r *http.Request) {
 		// Unknown username: answer the same way so usernames can't be probed.
 		writeJSON(w, http.StatusOK, sent)
 		return
+	}
+	if tenant.AuthConfig.SignUpDisabled {
+		// With registration closed a code would only create an account, so
+		// unknown identifiers get no code, with the same answer.
+		if existing, _ := s.users.FindAppUserByIdentifierSimple(r.Context(), tenant.ID, identifier); existing == nil {
+			writeJSON(w, http.StatusOK, sent)
+			return
+		}
 	}
 
 	code, err := s.issueOTP(r.Context(), otpCacheKey(tenant.ID, identifier), identifier, clientID)
@@ -292,6 +304,10 @@ func (s *Server) handleVerifyOTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "client_not_found"})
 		return
 	}
+	if tenant.AuthConfig.SignInDisabled {
+		writeAccessControlError(w, auth.ErrSignInDisabled)
+		return
+	}
 	if !tenant.AuthConfig.AllowsOTP() {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": errOTPDisabled.Error()})
 		return
@@ -313,6 +329,10 @@ func (s *Server) handleVerifyOTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user, _ := s.users.FindAppUserByIdentifierSimple(r.Context(), tenant.ID, identifier)
+	if user == nil && tenant.AuthConfig.SignUpDisabled {
+		writeAccessControlError(w, errSignUpDisabled)
+		return
+	}
 	if user == nil {
 		// First sign-in with a code creates the account. Required registration
 		// fields must be supplied; the code stays valid so the client can retry
@@ -355,6 +375,9 @@ func (s *Server) handleVerifyOTP(w http.ResponseWriter, r *http.Request) {
 		rememberMe = *body.RememberMe
 	}
 	bundle, err := s.auth.CompleteSignIn(r.Context(), user, clientIP(r), r.UserAgent(), "otp_signin", rememberMe)
+	if writeAccessControlError(w, err) {
+		return
+	}
 	if errors.Is(err, auth.ErrUserDisabled) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "user_disabled"})
 		return

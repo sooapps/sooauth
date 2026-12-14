@@ -163,6 +163,13 @@
     var policy = policyFromCfg(cfg);
     var authCfg = cfg.auth_config || { allowed_identifiers: ["email"], primary_auth_mode: "password" };
     var allowedIds = authCfg.allowed_identifiers || ["email"];
+    // The owner can close sign-ups or sign-ins; the API refuses them too.
+    if (authCfg.sign_up_disabled && currentMode === "signup") currentMode = "signin";
+    if (authCfg.sign_in_disabled) {
+      root.innerHTML = '<div class="sooauth-widget" style="font-family:system-ui,sans-serif;max-width:400px">' +
+        '<p style="margin:0;padding:12px;border:1px solid #C4C4C4;border-radius:8px;font-size:14px;color:#051B23">Sign-in is turned off for this app right now.</p></div>';
+      return;
+    }
     var isOTPMode = authCfg.primary_auth_mode === "otp";
     var isBothMode = authCfg.primary_auth_mode === "both";
     var useCodeForm = isOTPMode || (isBothMode && preferCode);
@@ -456,6 +463,10 @@
     }
 
     var toggleBtn = document.getElementById("sooauth-toggle-mode");
+    if (toggleBtn && authCfg.sign_up_disabled) {
+      toggleBtn.parentNode.removeChild(toggleBtn);
+      toggleBtn = null;
+    }
     if (toggleBtn) {
       toggleBtn.onclick = function () {
         currentMode = (currentMode === "signup" ? "signin" : "signup");

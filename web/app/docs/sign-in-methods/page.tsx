@@ -60,6 +60,11 @@ export default function SignInMethodsPage() {
         In <DashboardPath>Passwords &amp; verification</DashboardPath> set the minimum length and character rules, and whether new users must verify their email (by link, 6-digit code or both) before signing in. Users who sign in with a one-time code are verified automatically. Full flow, endpoints and troubleshooting: <DocLink href="/docs/email-verification">Email verification</DocLink>.
       </P>
 
+      <H2 id="access">Who can sign up and sign in</H2>
+      <P>
+        At the bottom of the page you can turn off self-service sign-up, pause all sign-ins, and turn on <DocLink href="/docs/passkeys">passkeys</DocLink>. The API enforces these too. Details: <DocLink href="/docs/access-control">Sign-up and sign-in access</DocLink>.
+      </P>
+
       <H2 id="config-api">Reading the settings from your app</H2>
       <P>Custom UIs read the active settings from the public widget config:</P>
       <Code title="GET /v1/widget/config?client_id=app_…">{`curl "${authUrl}/v1/widget/config?client_id=app_123"

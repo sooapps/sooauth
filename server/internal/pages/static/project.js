@@ -56,6 +56,10 @@
         return t("js.p.phone_unavailable", "Codes to phone numbers are not set up for this app.");
       case "invalid_mfa_code":
         return t("js.p.invalid_code", "That code is not right. Try again.");
+      case "sign_up_disabled":
+        return t("js.p.sign_up_closed", "New accounts can't be created here. Ask the app owner for an account.");
+      case "sign_in_disabled":
+        return t("js.p.sign_in_closed", "Sign-in is turned off for this app right now.");
       default:
         return data.message || humanError(data.error || "request_failed");
     }
@@ -184,7 +188,7 @@
     signInForm.innerHTML = `<p class="message">${esc(t("js.p.backup_title", "Save these backup codes. Each one works once if you lose your phone."))}</p>
       <pre style="padding:12px;border:1px solid var(--line, #ddd);border-radius:8px;columns:2;line-height:1.8">${codes.map(esc).join("\n")}</pre>
       <button type="button" class="btn primary" id="project-continue">${esc(t("js.p.continue", "Continue"))}</button>`;
-    document.getElementById("project-continue").addEventListener("click", afterLoginRedirect);
+    document.getElementById("project-continue").addEventListener("click", () => finishSignIn());
     side && syncSplitHeight();
   }
 
@@ -197,7 +201,7 @@
     try {
       if (step === "otp") {
         const res = await call("/auth/otp/verify", { client_id: clientId, identifier: pendingIdentifier, code: String(fd.get("code") || ""), hosted: true });
-        if (res.ok) return afterLoginRedirect();
+        if (res.ok) return finishSignIn();
         if (res.data.error === "registration_required") {
           // New user with required sign-up fields: finish on the sign-up form.
           location.href = "/auth/sign-up" + location.search + (location.search ? "&" : "?") + "prefill=" + encodeURIComponent(pendingIdentifier);
@@ -210,7 +214,7 @@
         const res = await call("/auth/mfa/verify", { challenge: st.challenge, code: String(fd.get("code") || ""), method: st.method, hosted: true });
         if (!res.ok) return message(signInForm, errorFor(res.data), true);
         if (res.data.backup_codes && res.data.backup_codes.length) return showBackupCodes(res.data.backup_codes);
-        return afterLoginRedirect();
+        return finishSignIn();
       }
       const identifier = String(fd.get("email") || "").trim();
       if (usingCode()) {
@@ -225,7 +229,7 @@
         remember_me: remember ? remember.checked : true,
         hosted: true,
       });
-      if (res.ok) return afterLoginRedirect();
+      if (res.ok) return finishSignIn();
       if (res.data.error === "mfa_required") return startMFA(res.data);
       message(signInForm, errorFor(res.data), true);
       if (res.data.error === "email_not_verified" && identifier) showResendVerification(signInForm, identifier);
@@ -341,12 +345,88 @@
     }
   });
 
+  /* ---------------- project switches & passkeys ---------------- */
+
+  const authCfg = () => (cfg && cfg.auth_config) || {};
+  const passkeysOn = () => !!authCfg().passkeys_enabled && window.sooauthPasskey && window.sooauthPasskey.supported();
+
+  // Hides what the project has turned off. The API refuses these requests
+  // too; this only keeps the page honest.
+  function applyAccessControls() {
+    const c = authCfg();
+    if (c.sign_up_disabled || c.sign_in_disabled) {
+      document.querySelectorAll(".info-cta, #sign-up-side, .mobile-switch-link").forEach((el) => {
+        if (el.closest("#sign-up-side") && el.id !== "sign-up-side") return;
+        el.hidden = true;
+        el.style.display = "none";
+      });
+      const container = document.getElementById("auth-split-container");
+      if (container && container.classList.contains("mode-signup")) {
+        container.classList.replace("mode-signup", "mode-signin");
+        if (signInForm) message(signInForm, t("js.p.sign_up_closed", "New accounts can't be created here. Ask the app owner for an account."), false);
+      }
+    }
+    if (c.sign_in_disabled && signInForm) {
+      signInForm.querySelectorAll("input, button").forEach((el) => (el.disabled = true));
+      document.querySelectorAll(".social, .social-list, a[href*='/auth/social/'], #project-mode-toggle, .passkey, a[href*='/auth/forgot-password']").forEach((el) => (el.hidden = true));
+      message(signInForm, t("js.p.sign_in_closed", "Sign-in is turned off for this app right now."), true);
+    }
+    const pk = document.querySelector("#sign-in-side .passkey") || document.querySelector(".passkey");
+    if (pk) pk.hidden = !passkeysOn() || !!c.sign_in_disabled;
+  }
+
+  document.getElementById("passkey-sign-in")?.addEventListener("click", async () => {
+    if (!signInForm || !passkeysOn()) return;
+    const email = String(signInForm.querySelector('input[name="email"]')?.value || "").trim();
+    if (!email || !email.includes("@")) {
+      return message(signInForm, t("js.enter_email_first", "Enter your email first."), true);
+    }
+    try {
+      await window.sooauthPasskey.signIn(email, clientId, true);
+      afterLoginRedirect();
+    } catch (err) {
+      message(signInForm, err && err.message ? errorFor({ error: err.message, message: err.detail }) : t("js.passkey_failed", "Passkey sign-in failed."), true);
+    }
+  });
+
+  // After a password or code sign-in, offer a passkey once if the project
+  // allows it and the account has none.
+  async function finishSignIn() {
+    if (!passkeysOn() || sessionStorage.getItem("sooauth.passkey.skip." + clientId)) return afterLoginRedirect();
+    try {
+      const res = await fetch("/auth/passkey/status?client_id=" + encodeURIComponent(clientId), { credentials: "same-origin" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.has_passkey) return afterLoginRedirect();
+    } catch {
+      return afterLoginRedirect();
+    }
+    const host = signInForm || signUpForm;
+    host.innerHTML = `<p class="message">${esc(t("js.p.passkey_offer", "Sign in faster next time: add a passkey (Face ID, Touch ID, Windows Hello or a security key)."))}</p>
+      <button type="button" class="btn primary" id="passkey-add">${esc(t("js.p.passkey_add", "Add a passkey"))}</button>
+      <button type="button" class="btn ghost" id="passkey-skip">${esc(t("js.p.passkey_skip", "Not now"))}</button>`;
+    document.getElementById("passkey-skip").addEventListener("click", () => {
+      sessionStorage.setItem("sooauth.passkey.skip." + clientId, "1");
+      afterLoginRedirect();
+    });
+    document.getElementById("passkey-add").addEventListener("click", async () => {
+      try {
+        await window.sooauthPasskey.register(clientId);
+        afterLoginRedirect();
+      } catch {
+        message(host, t("js.p.passkey_add_failed", "The passkey wasn't added. You can continue without it."), true);
+        host.insertAdjacentHTML("beforeend", `<button type="button" class="btn primary" id="passkey-continue">${esc(t("js.p.continue", "Continue"))}</button>`);
+        document.getElementById("passkey-continue").addEventListener("click", () => afterLoginRedirect());
+      }
+    });
+  }
+
   fetch("/v1/widget/config?client_id=" + encodeURIComponent(clientId))
     .then((r) => r.json())
     .then((data) => {
       cfg = data;
       renderSignIn();
       renderSignUp();
+      applyAccessControls();
     })
     .catch(() => {
       window.__sooauthProject = "";

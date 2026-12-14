@@ -15,7 +15,7 @@ export default function WebhooksPage() {
       <Table
         head={["Event", "When"]}
         rows={[
-          [<C key="1">user.created</C>, "A user signed up (password, code or social)."],
+          [<C key="1">user.created</C>, "A user signed up (password, code or social), or you added one in the dashboard (data.method is \"dashboard\")."],
           [<C key="2">user.login</C>, "A user signed in."],
           [<C key="3">user.login_failed</C>, "Wrong password."],
           [<C key="4">user.email_verified</C>, "Email verified."],

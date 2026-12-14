@@ -9,6 +9,9 @@ export const defaultAuthConfig: AuthConfig = {
   mfa_policy: "off",
   mfa_methods: ["email_otp", "totp"],
   phone_otp_via_webhook: false,
+  sign_up_disabled: false,
+  sign_in_disabled: false,
+  passkeys_enabled: false,
 };
 
 export function normalizeAuthConfig(raw: Partial<AuthConfig> | undefined): AuthConfig {
@@ -34,6 +37,9 @@ export function configWarnings(cfg: AuthConfig, tr: (k: string) => string): stri
   }
   if (cfg.primary_auth_mode === "otp" && cfg.mfa_policy !== "off") {
     out.push(tr("signIn.noteMfaOtp"));
+  }
+  if (cfg.sign_in_disabled) {
+    out.push(tr("signIn.warnSignInOff"));
   }
   return out;
 }
@@ -114,6 +120,33 @@ export function SignInMethodsForm({ value, onChange, compact }: { value: AuthCon
         </div>
       )}
 
+      {!compact && (
+        <div>
+          <h3 className="section-title">{tr("signIn.accessTitle")}</h3>
+          <p className="section-desc">{tr("signIn.accessDesc")}</p>
+          <div className="check-row">
+            <Check
+              label={tr("signIn.signUpOpen")}
+              hint={tr("signIn.signUpOpenHint")}
+              checked={!value.sign_up_disabled}
+              onChange={(on) => set({ sign_up_disabled: !on })}
+            />
+            <Check
+              label={tr("signIn.signInOpen")}
+              hint={tr("signIn.signInOpenHint")}
+              checked={!value.sign_in_disabled}
+              onChange={(on) => set({ sign_in_disabled: !on })}
+            />
+            <Check
+              label={tr("signIn.passkeys")}
+              hint={tr("signIn.passkeysHint")}
+              checked={value.passkeys_enabled}
+              onChange={(on) => set({ passkeys_enabled: on })}
+            />
+          </div>
+        </div>
+      )}
+
       {ids.includes("phone") && value.primary_auth_mode !== "password" && (
         <div>
           <h3 className="section-title">{tr("signIn.phoneTitle")}</h3>
@@ -145,6 +178,9 @@ export function SignInPreview({ cfg }: { cfg: AuthConfig }) {
       {cfg.primary_auth_mode === "both" && <div className="preview-link">{tr("signIn.previewUseCode")}</div>}
       {showCode && cfg.primary_auth_mode === "otp" && <small>{tr("signIn.previewOtpNote")}</small>}
       {cfg.mfa_policy !== "off" && <small>{cfg.mfa_policy === "required" ? tr("signIn.previewMfaRequired") : tr("signIn.previewMfaOptional")}</small>}
+      {cfg.passkeys_enabled && <div className="preview-link">{tr("signIn.previewPasskey")}</div>}
+      {!cfg.sign_up_disabled && <div className="preview-link">{tr("signIn.previewCreateAccount")}</div>}
+      {cfg.sign_in_disabled && <small>{tr("signIn.previewSignInOff")}</small>}
     </aside>
   );
 }
