@@ -19,6 +19,7 @@ import (
 	"github.com/sooapps/sooauth/server/internal/billing"
 	"github.com/sooapps/sooauth/server/internal/emailverify"
 	"github.com/sooapps/sooauth/server/internal/mail"
+	"github.com/sooapps/sooauth/server/internal/netguard"
 	"github.com/sooapps/sooauth/server/internal/providers"
 	"github.com/sooapps/sooauth/server/internal/social"
 	"github.com/sooapps/sooauth/server/internal/store"
@@ -39,18 +40,8 @@ type dashboardCtx struct {
 }
 
 func (s *Server) requireDashboard(w http.ResponseWriter, r *http.Request) (*dashboardCtx, bool) {
-	user, err := s.currentUser(r)
-	if err != nil || user == nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthenticated"})
-		return nil, false
-	}
-
-	platform, err := s.users.IsPlatformOwner(r.Context(), user.ID)
-	if err != nil || !platform {
-		writeJSON(w, http.StatusForbidden, map[string]string{
-			"error":   "platform_access_denied",
-			"message": "This account is for app sign-in only. Create a separate account at sooauth.com to manage projects.",
-		})
+	user, ok := s.requirePlatformUser(w, r)
+	if !ok {
 		return nil, false
 	}
 
@@ -225,9 +216,10 @@ func (s *Server) handleDashboardHome(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDashboardProjects(w http.ResponseWriter, r *http.Request) {
-	user, err := s.currentUser(r)
-	if err != nil || user == nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthenticated"})
+	// Only platform owners manage projects: an app end user's session must
+	// never create tenants or OAuth clients.
+	user, ok := s.requirePlatformUser(w, r)
+	if !ok {
 		return
 	}
 	account, err := s.accounts.FindOrCreateByOwner(r.Context(), user.ID)
@@ -284,9 +276,10 @@ func (s *Server) handleDashboardProjects(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *Server) handleDashboardSelectProject(w http.ResponseWriter, r *http.Request) {
-	user, err := s.currentUser(r)
-	if err != nil || user == nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthenticated"})
+	// Only platform owners manage projects: an app end user's session must
+	// never create tenants or OAuth clients.
+	user, ok := s.requirePlatformUser(w, r)
+	if !ok {
 		return
 	}
 	account, err := s.accounts.FindOrCreateByOwner(r.Context(), user.ID)
@@ -410,6 +403,10 @@ func (s *Server) handleDashboardProject(w http.ResponseWriter, r *http.Request) 
 		schema := t.RegistrationSchema
 		if body.RegistrationSchema != nil {
 			schema = *body.RegistrationSchema
+			if err := validateRegistrationSchemaURLs(schema); err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_options_url", "message": err.Error()})
+				return
+			}
 		}
 		if err := s.tenants.UpdateAuthConfigAndRegistrationSchema(r.Context(), t.ID, authCfg.Normalize(), schema); err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "save_failed"})
@@ -435,6 +432,8 @@ func (s *Server) handleDashboardTestAPI(w http.ResponseWriter, r *http.Request) 
 	body.Type = "dynamic_api"
 	options, err := s.dynamicOptions.FetchOptions(r.Context(), body)
 	if err != nil {
+		// FetchOptions errors carry at most the remote status code, never the
+		// remote body, so they are safe to show to the project owner.
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "fetch_failed", "message": err.Error()})
 		return
 	}
@@ -1615,7 +1614,7 @@ func (s *Server) handleDashboardEmailTest(w http.ResponseWriter, r *http.Request
 	msg := mail.Outbound{
 		To:      to,
 		Subject: fmt.Sprintf("[%s] Test email delivery verification", fromName),
-		Plain: fmt.Sprintf("Hi,\n\nThis is a diagnostic test email from %s to verify your transactional email delivery configuration.\n\nProvider: %s\nTimestamp: %s\n\nIf you received this message, your outbound email settings are working correctly.", fromName, strings.ToUpper(provider), nowStr),
+		Plain:   fmt.Sprintf("Hi,\n\nThis is a diagnostic test email from %s to verify your transactional email delivery configuration.\n\nProvider: %s\nTimestamp: %s\n\nIf you received this message, your outbound email settings are working correctly.", fromName, strings.ToUpper(provider), nowStr),
 		HTML: fmt.Sprintf(`<div style="font-family:system-ui,-apple-system,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #C4C4C4;border-radius:4px;color:#051B23">
 <h2 style="margin-top:0;font-size:18px;font-weight:700">Email Delivery Verified ✓</h2>
 <p style="font-size:14px;color:#5D6B70;line-height:1.5">This is a diagnostic test email from <strong>%s</strong> to verify your outbound transactional email provider configuration.</p>
@@ -1644,3 +1643,20 @@ func (s *Server) handleDashboardEmailTest(w http.ResponseWriter, r *http.Request
 	})
 }
 
+// validateRegistrationSchemaURLs rejects dynamic option sources whose URL a
+// tenant-controlled fetch must not reach, so they are refused when saved.
+func validateRegistrationSchemaURLs(schema []store.RegistrationField) error {
+	for _, f := range schema {
+		src := f.OptionsSource
+		if src == nil || src.Type != "dynamic_api" {
+			continue
+		}
+		if err := netguard.ValidateURL(src.URL); err != nil {
+			return fmt.Errorf("field %q: options URL is not allowed: %v", f.ID, err)
+		}
+		if m := strings.ToUpper(strings.TrimSpace(src.Method)); m != "" && m != http.MethodGet && m != http.MethodPost {
+			return fmt.Errorf("field %q: method must be GET or POST", f.ID)
+		}
+	}
+	return nil
+}

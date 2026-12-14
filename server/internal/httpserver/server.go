@@ -22,6 +22,7 @@ import (
 	"github.com/sooapps/sooauth/server/internal/health"
 	"github.com/sooapps/sooauth/server/internal/mail"
 	"github.com/sooapps/sooauth/server/internal/mfa"
+	"github.com/sooapps/sooauth/server/internal/netguard"
 	"github.com/sooapps/sooauth/server/internal/oidc"
 	"github.com/sooapps/sooauth/server/internal/pages"
 	"github.com/sooapps/sooauth/server/internal/passkeys"
@@ -79,6 +80,8 @@ func New(cfg config.Config, db *pgxpool.Pool, signingKey *signing.Key) (*Server,
 	if err != nil {
 		return nil, fmt.Errorf("jwt issuer: %w", err)
 	}
+
+	netguard.SetAllowPrivate(cfg.AllowPrivateOutbound)
 
 	users := store.NewUsers(db)
 	webhookStore := store.NewWebhooks(db)

@@ -53,7 +53,7 @@ func (s *Server) pageData(titleKey string, r *http.Request) pages.ViewData {
 		BrandName:       theme.BrandName,
 		LogoURL:         theme.LogoURL,
 		AccentColor:     theme.AccentColor,
-		ReturnTo:        returnTo,
+		ReturnTo:        s.safePageReturnTo(ctx, returnTo, clientID),
 		TenantID:        tenantIDStr,
 		ClientID:        clientID,
 		SocialProviders: socialProviders,
@@ -250,4 +250,51 @@ func appendEmailVerifiedQuery(returnTo string) (string, bool) {
 	q.Set("email_verified", "1")
 	u.RawQuery = q.Encode()
 	return u.String(), true
+}
+
+// safePageReturnTo is the return_to a hosted auth page may send the browser to
+// after sign-in. Project pages accept a local /oauth/authorize URL for the
+// client or a URL on the project's allowed hosts; platform pages accept only
+// this service's own origin. Anything else is dropped (no open redirect, no
+// javascript: URLs).
+func (s *Server) safePageReturnTo(ctx context.Context, returnTo, clientID string) string {
+	returnTo = strings.TrimSpace(returnTo)
+	if returnTo == "" {
+		return ""
+	}
+	if clientID != "" {
+		client, err := s.oauthClients.FindByClientID(ctx, clientID)
+		if err != nil || client == nil || client.TenantID == nil {
+			return ""
+		}
+		if isAuthorizeReturnTo(returnTo, client) {
+			return returnTo
+		}
+		if dest, ok := social.AppReturnTo(returnTo, s.cfg.AppURL, client.RedirectURIs); ok {
+			return dest
+		}
+		return ""
+	}
+	return sameOriginReturnTo(returnTo, s.cfg.AppURL, s.cfg.APIURL, s.cfg.DashboardOrigin)
+}
+
+// sameOriginReturnTo keeps a root-relative path or an absolute http(s) URL on
+// one of this service's own hosts.
+func sameOriginReturnTo(returnTo string, ownURLs ...string) string {
+	if strings.HasPrefix(returnTo, "/") {
+		if strings.HasPrefix(returnTo, "//") || strings.HasPrefix(returnTo, "/\\") || strings.ContainsAny(returnTo, "\\\r\n\t") {
+			return ""
+		}
+		return returnTo
+	}
+	u, err := url.Parse(returnTo)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil {
+		return ""
+	}
+	for _, own := range ownURLs {
+		if o, err := url.Parse(own); err == nil && o.Host != "" && strings.EqualFold(u.Host, o.Host) {
+			return returnTo
+		}
+	}
+	return ""
 }

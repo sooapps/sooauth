@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/sooapps/sooauth/server/internal/netguard"
 	"github.com/sooapps/sooauth/server/internal/store"
 )
 
@@ -27,10 +28,8 @@ type DynamicOptionsService struct {
 
 func NewDynamicOptionsService() *DynamicOptionsService {
 	return &DynamicOptionsService{
-		client: &http.Client{
-			Timeout: 10 * time.Second,
-		},
-		cache: make(map[string]cacheEntry),
+		client: netguard.NewClient(10 * time.Second),
+		cache:  make(map[string]cacheEntry),
 	}
 }
 
@@ -42,6 +41,9 @@ func (s *DynamicOptionsService) FetchOptions(ctx context.Context, source store.O
 	url := strings.TrimSpace(source.URL)
 	if url == "" {
 		return nil, errors.New("url is required for dynamic options")
+	}
+	if err := netguard.ValidateURL(url); err != nil {
+		return nil, fmt.Errorf("url not allowed: %w", err)
 	}
 
 	ttl := source.CacheTTLSeconds
@@ -63,6 +65,9 @@ func (s *DynamicOptionsService) FetchOptions(ctx context.Context, source store.O
 	if method == "" {
 		method = http.MethodGet
 	}
+	if method != http.MethodGet && method != http.MethodPost {
+		return nil, errors.New("method must be GET or POST")
+	}
 
 	req, err := http.NewRequestWithContext(ctx, method, url, nil)
 	if err != nil {
@@ -70,18 +75,25 @@ func (s *DynamicOptionsService) FetchOptions(ctx context.Context, source store.O
 	}
 
 	for k, v := range source.Headers {
+		if blockedHeader(k) {
+			continue
+		}
 		req.Header.Set(k, v)
 	}
 
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("fetch failed: %w", err)
+		if errors.Is(err, netguard.ErrBlockedDestination) {
+			return nil, fmt.Errorf("url not allowed: %w", netguard.ErrBlockedDestination)
+		}
+		return nil, errors.New("fetch failed")
 	}
 	defer resp.Body.Close()
 
+	// The remote body is never echoed back: callers can be anonymous, and
+	// echoing it would turn this fetcher into a response oracle.
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		bodyBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
-		return nil, fmt.Errorf("external api returned status %d: %s", resp.StatusCode, string(bodyBytes))
+		return nil, fmt.Errorf("external api returned status %d", resp.StatusCode)
 	}
 
 	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, 5*1024*1024)) // limit to 5MB
@@ -103,6 +115,18 @@ func (s *DynamicOptionsService) FetchOptions(ctx context.Context, source store.O
 	s.mu.Unlock()
 
 	return options, nil
+}
+
+// blockedHeader drops caller headers that could re-target the request or
+// smuggle a session to the remote host.
+func blockedHeader(name string) bool {
+	switch http.CanonicalHeaderKey(strings.TrimSpace(name)) {
+	case "Host", "Cookie", "Connection", "Proxy-Authorization", "Proxy-Connection",
+		"Keep-Alive", "Te", "Trailer", "Transfer-Encoding", "Upgrade",
+		"X-Forwarded-For", "X-Forwarded-Host", "X-Real-Ip", "Forwarded":
+		return true
+	}
+	return false
 }
 
 func (s *DynamicOptionsService) buildCacheKey(source store.OptionsSource) string {

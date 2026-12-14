@@ -114,15 +114,38 @@ func (s *VerificationTokens) DeletePending(ctx context.Context, userID uuid.UUID
 	return err
 }
 
-func (s *VerificationTokens) UserFromUsed(ctx context.Context, tokenType, tokenHash string) (uuid.UUID, bool, error) {
+func (s *VerificationTokens) UserFromUsed(ctx context.Context, tokenType, tokenHash string, within time.Duration) (uuid.UUID, bool, error) {
 	var userID uuid.UUID
 	err := s.db.QueryRow(ctx, `
 		SELECT user_id
 		FROM verification_tokens
 		WHERE type = $1 AND token_hash = $2 AND used_at IS NOT NULL
+		  AND used_at > now() - make_interval(secs => $3)
 		ORDER BY used_at DESC
 		LIMIT 1
-	`, tokenType, tokenHash).Scan(&userID)
+	`, tokenType, tokenHash, within.Seconds()).Scan(&userID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return uuid.Nil, false, nil
+		}
+		return uuid.Nil, false, err
+	}
+	return userID, true, nil
+}
+
+// UserFromUsedCode finds the owner of a short code that was used for this
+// email within the given window. Codes are short, so they are always looked
+// up together with the email they were sent to.
+func (s *VerificationTokens) UserFromUsedCode(ctx context.Context, email, tokenType, tokenHash string, within time.Duration) (uuid.UUID, bool, error) {
+	var userID uuid.UUID
+	err := s.db.QueryRow(ctx, `
+		SELECT user_id
+		FROM verification_tokens
+		WHERE type = $1 AND lower(email) = $2 AND token_hash = $3 AND used_at IS NOT NULL
+		  AND used_at > now() - make_interval(secs => $4)
+		ORDER BY used_at DESC
+		LIMIT 1
+	`, tokenType, strings.ToLower(strings.TrimSpace(email)), tokenHash, within.Seconds()).Scan(&userID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return uuid.Nil, false, nil

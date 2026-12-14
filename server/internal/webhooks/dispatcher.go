@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/sooapps/sooauth/server/internal/netguard"
 	"github.com/sooapps/sooauth/server/internal/store"
 )
 
@@ -20,7 +20,7 @@ type Dispatcher struct {
 }
 
 func NewDispatcher(s *store.Webhooks) *Dispatcher {
-	return &Dispatcher{store: s, client: &http.Client{Timeout: 10 * time.Second}}
+	return &Dispatcher{store: s, client: netguard.NewClient(10 * time.Second)}
 }
 
 type Event struct {
@@ -118,8 +118,8 @@ func (d *Dispatcher) deliver(ctx context.Context, endpoint store.WebhookEndpoint
 }
 
 func ValidateURL(raw string) error {
-	if !strings.HasPrefix(raw, "https://") && !strings.HasPrefix(raw, "http://") {
-		return fmt.Errorf("webhook URL must use http or https")
+	if err := netguard.ValidateURL(raw); err != nil {
+		return fmt.Errorf("webhook URL is not allowed: %w", err)
 	}
 	return nil
 }

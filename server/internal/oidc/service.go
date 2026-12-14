@@ -117,6 +117,21 @@ func (s *Service) redirectAllowed(client *store.OAuthClient, uri string) bool {
 	return false
 }
 
+// ErrorRedirectAllowed reports whether an authorize error may be sent back
+// to redirectURI: only when the client exists and has that URI registered
+// (RFC 6749 4.1.2.1). Otherwise the error must be shown to the user, never
+// redirected, or /oauth/authorize becomes an open redirect.
+func (s *Service) ErrorRedirectAllowed(ctx context.Context, clientID, redirectURI string) bool {
+	if clientID == "" || redirectURI == "" {
+		return false
+	}
+	client, err := s.clients.FindByClientID(ctx, clientID)
+	if err != nil || client == nil {
+		return false
+	}
+	return s.redirectAllowed(client, redirectURI)
+}
+
 func NewService(
 	issuerURL string,
 	clients *store.OAuthClients,

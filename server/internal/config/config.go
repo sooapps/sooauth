@@ -43,6 +43,9 @@ type Config struct {
 	PublicBeta           bool
 	MFAEncryptionKey     []byte
 	ClientIPHeader       string
+	// AllowPrivateOutbound lets tenant-controlled URLs (webhooks, dynamic
+	// field options) reach private and loopback addresses. Development only.
+	AllowPrivateOutbound bool
 }
 
 func Load() (Config, error) {
@@ -87,6 +90,7 @@ func Load() (Config, error) {
 		BillingManualUpgrade: os.Getenv("BILLING_MANUAL_UPGRADE") == "true",
 		PublicBeta:           envOr("SOOAUTH_PUBLIC_BETA", "true") == "true",
 		ClientIPHeader:       strings.TrimSpace(os.Getenv("CLIENT_IP_HEADER")),
+		AllowPrivateOutbound: env == "development" && os.Getenv("ALLOW_PRIVATE_OUTBOUND") == "true",
 	}
 	if raw := os.Getenv("MFA_ENCRYPTION_KEY"); raw != "" {
 		key, err := decodeMFAEncryptionKey(raw)

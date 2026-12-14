@@ -410,7 +410,7 @@ func (s *Server) handleWidgetFieldOptions(w http.ResponseWriter, r *http.Request
 
 	options, err := s.dynamicOptions.FetchOptions(r.Context(), *targetField.OptionsSource)
 	if err != nil {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "failed_to_fetch_options", "message": err.Error()})
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "failed_to_fetch_options"})
 		return
 	}
 

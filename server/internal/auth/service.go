@@ -511,6 +511,10 @@ func (s *Service) Refresh(ctx context.Context, plainRefresh, ip string) (*TokenB
 	}, nil
 }
 
+// usedCodeReplayWindow is how long a used verification code or link still
+// answers as "already verified" (double clicks, retried requests).
+const usedCodeReplayWindow = 15 * time.Minute
+
 func (s *Service) VerifyEmail(ctx context.Context, plainToken, ip string) (alreadyVerified bool, err error) {
 	if ok, _ := s.limit.Allow(ctx, "verify_ip", ip, 30, time.Minute); !ok {
 		return false, ErrRateLimited
@@ -518,7 +522,7 @@ func (s *Service) VerifyEmail(ctx context.Context, plainToken, ip string) (alrea
 	userID, err := s.tokens.Consume(ctx, "email_verify", token.Hash(plainToken))
 	if err != nil {
 		if errors.Is(err, store.ErrTokenInvalid) {
-			if usedID, ok, lookupErr := s.tokens.UserFromUsed(ctx, "email_verify", token.Hash(plainToken)); lookupErr == nil && ok {
+			if usedID, ok, lookupErr := s.tokens.UserFromUsed(ctx, "email_verify", token.Hash(plainToken), usedCodeReplayWindow); lookupErr == nil && ok {
 				user, findErr := s.users.FindByID(ctx, usedID)
 				if findErr == nil && user != nil && user.EmailVerifiedAt != nil {
 					return true, nil
@@ -562,14 +566,15 @@ func (s *Service) VerifyEmailByCode(ctx context.Context, tenantID *uuid.UUID, em
 	if found == nil {
 		return nil, false, ErrInvalidToken
 	}
-	if found.EmailVerifiedAt != nil {
-		return found, true, nil
-	}
-
-	userID, err := s.tokens.Consume(ctx, "email_verify_code", token.Hash(code))
+	// The code is always checked, even when the email is already verified:
+	// this endpoint signs the user in, so a verified flag alone must never
+	// stand in for proof of mailbox access.
+	userID, err := s.tokens.ConsumeCode(ctx, found.Email, "email_verify_code", token.Hash(code))
 	if err != nil {
 		if errors.Is(err, store.ErrTokenInvalid) {
-			if usedID, ok, lookupErr := s.tokens.UserFromUsed(ctx, "email_verify_code", token.Hash(code)); lookupErr == nil && ok && usedID == found.ID {
+			// A double submit of the same, just-used code is answered as
+			// success. Only this user's code, and only for a short window.
+			if usedID, ok, lookupErr := s.tokens.UserFromUsedCode(ctx, found.Email, "email_verify_code", token.Hash(code), usedCodeReplayWindow); lookupErr == nil && ok && usedID == found.ID {
 				user, findErr := s.users.FindByID(ctx, usedID)
 				if findErr == nil && user != nil && user.EmailVerifiedAt != nil {
 					return user, true, nil

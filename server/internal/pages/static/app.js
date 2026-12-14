@@ -120,9 +120,21 @@ function setSubmitLoading(form, loading, busyLabel) {
   return () => setSubmitLoading(form, false);
 }
 
+// The server validates return_to and hands over only a safe value
+// (window.__sooauthReturnTo); the raw query string is never followed.
 function afterLoginRedirect() {
-  const params = new URLSearchParams(location.search);
-  location.href = params.get("return_to") || "/dashboard/";
+  location.href = safeRedirect(window.__sooauthReturnTo) || "/dashboard/";
+}
+
+function safeRedirect(raw) {
+  if (!raw || typeof raw !== "string") return "";
+  try {
+    const u = new URL(raw, location.origin);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    return u.href;
+  } catch {
+    return "";
+  }
 }
 
 /* ------------------------------------------------------------------
